@@ -1,0 +1,45 @@
+# Secrets and local configuration: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+*.keystore
+secrets/
+**/Local.xcconfig
+**/Secrets.xcconfig
+
+# macOS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Xcode / Swift
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+*.ipa
+*.dSYM.zip
+
+# Node / TypeScript
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Rust / Soroban
+target/
+.soroban/
+.stellar/
+
+# Infrastructure
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example

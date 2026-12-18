@@ -1,0 +1,19 @@
+title = "Moolahub secret scanning"
+
+[extend]
+useDefault = true
+
+# A Stellar secret seed is 56 characters: "S" followed by 55 base32 characters.
+# Public keys start with "G" and contract IDs with "C", so they are not matched.
+[[rules]]
+id = "stellar-secret-seed"
+description = "Stellar secret seed (S...)"
+regex = '''\bS[A-Z2-7]{55}\b'''
+keywords = ["S"]
+entropy = 3.5
+
+[[rules]]
+id = "bip39-mnemonic-assignment"
+description = "Possible recovery phrase assigned to a variable"
+regex = '''(?i)(mnemonic|seed[_ ]?phrase|recovery[_ ]?phrase)\s*[:=]\s*["']([a-z]+\s+){11,23}[a-z]+["']'''
+keywords = ["mnemonic", "seed", "recovery"]

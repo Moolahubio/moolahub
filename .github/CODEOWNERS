@@ -1,0 +1,9 @@
+# Every change needs the founder's review until a second maintainer exists.
+*                 @jayblitz
+
+# Money-moving and security-critical paths. Listed separately so that
+# additional reviewers can be required here later without touching the rest.
+/contracts/       @jayblitz
+/infra/           @jayblitz
+/docs/security/   @jayblitz
+/.github/         @jayblitz
