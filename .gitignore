@@ -20,6 +20,7 @@ secrets/
 # Xcode / Swift
 DerivedData/
 build/
+.build/
 *.xcuserstate
 xcuserdata/
 .swiftpm/

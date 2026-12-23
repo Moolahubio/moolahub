@@ -2,16 +2,16 @@
 
 Native iOS savings app on Base mainnet: save toward goals, save together in circles, buy assets in Market, and hold it all in a wallet you own.
 
-**Status:** Phase 0 (foundations). No product code yet. Nothing here has been audited.
+**Status:** Phase 0 (foundations). Workspaces and CI are set up; there is no product code yet. Nothing here has been audited.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `ios/` | Swift and SwiftUI app |
-| `api/` | TypeScript API: intents, relay, read models |
+| `ios/` | Swift and SwiftUI app. Package skeleton only. |
+| `api/` | TypeScript API: intents, relay, read models. Health check only. |
 | `workers/` | Indexer, reconciliation, keeper, notifications, pricing |
-| `contracts/` | Solidity contracts for circles |
+| `contracts/` | Solidity contracts for circles. Workspace and toolchain checks only. |
 | `shared/` | API contract and the pinned asset and contract registry |
 | `infra/` | Infrastructure definitions |
 | `docs/` | Architecture, plan, decisions, security, proofs, requests |
@@ -33,3 +33,13 @@ git config core.hooksPath .githooks
 ```
 
 The hook blocks commits that contain secrets. CI runs the same scan on every push and pull request.
+
+## Clone and check
+
+The contract libraries are git submodules, so clone with them:
+
+```sh
+git clone --recurse-submodules https://github.com/Moolahubio/moolahub.git
+```
+
+Each workspace has its own README with the commands to build and test it: `contracts/`, `api/` and `ios/`. CI runs the same commands when that workspace changes.
