@@ -47,10 +47,10 @@ Create each with the company email and hardware-key login. Credentials stay with
 
 - [ ] Privy: a development app and a production app. Bundle identifier added to allowed app identifiers. Client-initiated transactions off.
 - [ ] Base dashboard: project created; Builder Code registered.
-- [ ] Coinbase Developer Platform: project for the fallback paymaster and attribution data.
+- Coinbase Developer Platform: skipped (founder, 23 December 2026). Revisited only if Privy's sponsored path fails proof 1 or 2, when a fallback paymaster is needed.
 - [ ] Two independent node providers.
 - [ ] 0x: API key.
-- [ ] MoonPay and Transak: partner applications (request 03).
+- [ ] MoonPay: partner application (request 03). Transak is on hold until it confirms in writing that it serves Ghana, Nigeria and Kenya.
 - [ ] Market-data provider with a commercial licence.
 
 ## Founder actions: leftovers from the archived projects
