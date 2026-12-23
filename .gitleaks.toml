@@ -3,14 +3,14 @@ title = "Moolahub secret scanning"
 [extend]
 useDefault = true
 
-# A Stellar secret seed is 56 characters: "S" followed by 55 base32 characters.
-# Public keys start with "G" and contract IDs with "C", so they are not matched.
+# An Ethereum private key is 32 bytes of hex, the same shape as a transaction
+# hash or any bytes32 value, so it is only flagged when assigned to something
+# named like a key.
 [[rules]]
-id = "stellar-secret-seed"
-description = "Stellar secret seed (S...)"
-regex = '''\bS[A-Z2-7]{55}\b'''
-keywords = ["S"]
-entropy = 3.5
+id = "evm-private-key-assignment"
+description = "Possible Ethereum private key assigned to a key-like name"
+regex = '''(?i)(private[_-]?key|priv[_-]?key|secret[_-]?key|signer[_-]?key|deployer[_-]?key|keeper[_-]?key|owner[_-]?key|pk)["']?\s*[:=]\s*["']?(0x)?[0-9a-f]{64}\b'''
+keywords = ["key", "pk"]
 
 [[rules]]
 id = "bip39-mnemonic-assignment"

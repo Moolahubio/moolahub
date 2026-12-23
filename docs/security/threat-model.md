@@ -1,106 +1,154 @@
 # Threat model
 
-**Version:** 1 · **Date:** 18 December 2026 · **Owner:** founder
+**Date:** 20 December 2026 · **Design:** `docs/architecture/base-architecture.md` · Replaces the Stellar threat model.
 
-Reviewed whenever a money-moving flow, a signing path, a contract, a provider or the asset registry changes, and before each gate in the execution plan.
+Reviewed whenever a change touches signing, money movement, contracts, admin roles or the asset registry. A control marked **(to prove)** depends on a proof in `docs/proofs/proof-record.md` and is not relied on until that proof passes.
 
 ## 1. What we protect
 
-| # | Asset | Why it matters |
+1. **User funds:** USDC and other assets in user wallets, in the savings vault, and in circle contracts.
+2. **User signing authority:** the ability to sign as a user.
+3. **Admin authority:** the ability to change settings or pause.
+4. **Moolahub's own funds:** fees in the Treasury Safe, gas credits, the keeper's balance.
+5. **Personal data:** sign-in identifiers, circle membership, activity.
+6. **Truthfulness of the app:** what a user is shown is what is true and what they sign.
+
+## 2. Who is trusted for what
+
+| Party | Trusted for | Not trusted for |
 |---|---|---|
-| A1 | User funds in wallets, vault shares and circles | Loss is irreversible. Stellar transactions cannot be rolled back. |
-| A2 | User signing authority (Privy wallet, sign-in methods) | Whoever can authorise a signature can move A1. |
-| A3 | Team funds: treasury, sponsor and fee accounts | Pilot money and operating float. |
-| A4 | Admin authority over contracts and configuration | Misuse could freeze activity or raise limits. |
-| A5 | Identity data and verification results | Legal duty of care; harm to users if leaked. |
-| A6 | Integrity of what the user sees | A wrong balance or a misleading confirmation causes real loss. |
-| A7 | The build and release pipeline | A poisoned build reaches every user. |
+| The user's phone and our app binary | Checking what is signed | — |
+| Privy | Holding key shares; signing only on the user's authorisation | Deciding what is signed |
+| Moolahub API | Building requests; relaying; read models | Moving money. A fully compromised API must not be able to. |
+| Circle contracts | Holding circle funds by fixed rules | — |
+| Admin Safe and timelock | Settings for future circles | Touching member funds (no such function exists) |
+| Morpho vault, 0x, card provider, Circle, Base | Their own function | Anything else. Each has a failure row below. |
 
-## 2. Who we defend against
+## 3. Threats and controls
 
-| Actor | Capability assumed |
-|---|---|
-| Remote attacker | Can call any public API, replay or forge webhooks, run phishing, register many accounts. |
-| Account-takeover attacker | Controls a user's email inbox or phone number, or has their unlocked phone for a short time. |
-| Malicious or compromised server | Our API returns whatever the attacker wants, including crafted transactions. |
-| Compromised vendor | A provider's API returns hostile data, or its infrastructure is breached. |
-| Insider or compromised laptop | Has repository write access, a staff login or a developer machine. |
-| Malicious circle member or host | Uses the product's own rules to take more than their share. |
-| Supply-chain attacker | Publishes a malicious dependency version or GitHub Action. |
+### A. User accounts and signing
 
-We do not claim to defend a user whose unlocked phone and face are under an attacker's control, or against a failure of the Stellar network itself.
+| # | Threat | Controls | What remains |
+|---|---|---|---|
+| A1 | Attacker takes over the user's email or Apple/Google account and signs in. | Passkey MFA required before any money move. No SMS. Email code only with MFA. **(to prove, 3)** | A user who loses both sign-in and passkey device needs recovery; recovery must not be weaker than MFA. |
+| A2 | Our backend or a leaked Privy app secret signs as a user. | User is sole wallet owner; no additional signers; no quorum including us. Wallet configuration read at activation and on a schedule; alert on any signer. **(to prove, 3)** | Trust in Privy's enclave. |
+| A3 | Our backend holds a user's access token and uses it to sign. | Backend never stores access tokens. Money actions use a per-request authorisation signature made on the phone. | A compromised API could misuse a token seen in transit for its lifetime; tokens are verified, not forwarded, on money paths. |
+| A4 | Stolen unlocked phone. | Face ID before every money action; passcode fallback disabled for money actions where the system allows; session expiry. | Coerced use. |
+| A5 | User exports their key and loses it or imports it into a malicious wallet. | Export is behind MFA and a plain warning. We cannot protect an exported key and say so. | Accepted. |
+| A6 | The user's address is re-pointed to malicious account code (EIP-7702). | Only Privy's enclave signs delegation, and only to its audited account implementation. Our app never requests a delegation signature. Monitor each wallet's code for change. | Trust in Privy. An exported key can be mis-delegated by another wallet (A5). |
+| A7 | Privy is unavailable. | Read-only mode. Export path proven before anyone else holds funds. **(to prove, 4)** | Users cannot move funds during an outage. Accepted (architecture 17). |
+| A8 | Privy staff or our dashboard users freeze or delete a user. | Dashboard access restricted, hardware-key login, actions logged and alerted. | Trust in Privy. |
 
-## 3. Trust boundaries
+### B. The relay and backend
 
-1. **Phone ↔ Moolahub API.** The phone does not trust the API for anything it signs.
-2. **Moolahub API ↔ providers** (Privy, DeFindex, Soroswap, SODAX, Morapay, identity vendor). Provider responses are untrusted input.
-3. **Moolahub services ↔ Stellar network.** Only confirmed ledger state counts.
-4. **Hot services ↔ admin keys.** Admin keys never touch a networked server.
-5. **Development ↔ production.** Separate cloud projects, credentials and provider keys.
+| # | Threat | Controls | What remains |
+|---|---|---|---|
+| B1 | API sends the phone a request that differs from what the user asked. | The phone decodes every call and checks target, function and arguments against the compiled-in registry. The confirmation screen is built from the decoded calls. Anything unrecognised is refused. | A bug in the checking module. It is the most tested code in the app. |
+| B2 | API alters a request after the user approves it. | The authorisation signature covers the exact request body. Privy rejects a changed body. **(to prove, 1)** | — |
+| B3 | Request replayed, or sent on another network. | Chain fixed in the signed body and checked on the phone. Idempotency key on every relay. Short expiry. | — |
+| B4 | Sponsored gas drained by abuse. | Client-initiated sponsorship off; only our intent templates are relayed; per-user daily limits; Apple app attestation; alert on spend rate; prepaid credits bound the loss. | Cost up to the prepaid balance. |
+| B5 | Forged webhook from "Privy" or a provider. | Signatures verified. Webhooks are hints only; state changes come from the chain. | — |
+| B6 | Database or cloud account compromise. | No keys or tokens that move user money exist there. Private network, least privilege, audit logs, hardware-key login. | Personal data exposure; false read models until rebuilt from chain. |
+| B7 | A node provider returns false data. | Two independent providers; disagreement raises an alert and holds *settled* status. | — |
+| B8 | A reorganisation reverses something we showed. | Pending, settled and final are distinct. Nothing irreversible off-chain happens before final. | — |
+| B9 | Double submission from retries. | Idempotency keys; one relay per intent. | — |
+| B10 | Malicious dependency. | Exact pins and lockfiles; automated alerts; minimal dependencies in the checking module and contracts. | — |
+| B11 | Secret committed to the repository. | Pre-commit and CI scanning; secrets only in the cloud secret store. | — |
+| B12 | Keeper key stolen. | It can only call functions anyone can call. It holds only its own gas money. | Loss of that gas money. |
+| B13 | Staff console misuse. | Read-only for funds; every action logged. | — |
 
-## 4. Threats and controls
+### C. The app
 
-Status: **Planned** until the control is built and its check has run; then **In place**, with the evidence linked.
+| # | Threat | Controls | What remains |
+|---|---|---|---|
+| C1 | Fake circle address supplied to the phone. | The phone recomputes a circle's address from the compiled-in factory, implementation and the circle's terms. An address that does not match is refused. | — |
+| C2 | Fake token shown as a real asset. | Assets are identified by compiled-in contract address. Remote configuration can remove an asset, never add one. | — |
+| C3 | Unlimited or stray token approvals. | Approvals are exact: the trade amount, or a circle's total commitment. The app shows and can revoke open approvals. | — |
+| C4 | Address poisoning or mistyped recipient. | Full address shown; first-time recipient warning; internal sends by verified handle; no copying from activity history without the same check. | User error. |
+| C5 | Phishing through fake invite links. | Links open only on our own domain association; terms are read from the chain, not from the link. | Fake apps outside the App Store. |
+| C6 | Tampered app or jailbroken device. | App attestation on API calls; no secrets in the binary. | A modified client can still only sign with its own user's approval. |
+| C7 | Sensitive data shown or logged. | Balances hidden in the app switcher; no amounts in lock-screen notifications; error reports stripped of personal and financial data. | — |
+| C8 | Release build pointed at a test network or a different contract set. | Network and addresses compiled in; release builds refuse anything else. | — |
 
-### Signing and user keys
+### D. Contracts
 
-| ID | Threat | Control | Checked by | Status |
-|---|---|---|---|---|
-| T1 | Server sends a transaction that differs from what the user asked for (extra operation, other destination, larger amount). | App decodes the transaction itself, renders the confirmation from the decoded contents, enforces a per-intent template of allowed operations, and computes the hash locally. | Unit tests with hostile transactions for every intent type; spike S1. | Planned |
-| T2 | Transaction adds a signer or changes thresholds on the user's account. | Operation types outside the intent template are rejected on the phone and again on the server. Account signers are monitored; any change raises an alert. | Hostile-transaction tests; monitor test. | Planned |
-| T3 | Backend, or someone with all backend secrets, signs for a user. | User is the sole owner of the Privy wallet. No additional signers or quorums. Ownership is checked at activation and on a schedule. | S1 negative test 7. | Planned |
-| T4 | Attacker with the user's email inbox signs in and moves funds. | Passkey MFA on the wallet. Email code alone never unlocks signing. No SMS. | S1 negative test 8. | Planned |
-| T5 | Attacker signs in on a new device with stolen credentials. | 48-hour reduced limits on a new device; alerts to the previous device and email. | End-to-end test. | Planned |
-| T6 | Signature replayed on another network or reused later. | Mainnet passphrase compiled in; short validity window on every transaction; one intent, one transaction. | Unit tests. | Planned |
-| T7 | Unknown or look-alike asset or contract is presented as a known one. | Registry of issuers and contract IDs compiled into the app. Remote configuration can only disable. Assets never matched by ticker. | Registry tests; release checklist. | Planned |
-| T8 | User sends to a look-alike address or to an exchange that needs a memo. | Full-address confirmation with grouped characters, warning on first-time recipients, memo-required detection. | UI tests. | Planned |
-| T9 | Vendor lock-in or outage strands funds. | Independent exit proven before any participant joins. | S1 check 6; S2 direct exit. | Planned |
+| # | Threat | Controls | What remains |
+|---|---|---|---|
+| D1 | Bug lets funds be taken or stuck. | Small contracts; no upgrades; isolated instance per circle; unit, randomised, invariant and fork tests; internal review before pilot; external audit before public launch. | **Unaudited during the pilot, with no limit in code. Accepted (decision 0004).** Loss is bounded only by what the team and its invitees put in. |
+| D2 | Admin or organiser withdraws or redirects funds. | No such function. Recipient per round is fixed at start. | — |
+| D3 | Re-entrancy or call-order tricks. | State updated before transfers; guards on every external entry; USDC and the vault are the only external calls. | — |
+| D4 | Accounting skewed by tokens sent directly to a circle. | Internal accounting; balances are never used as the record. | Stray tokens stay unclaimed. |
+| D5 | One failing wallet blocks collection or payout. | Collection handles each member separately and continues on failure. Payouts are claimed, not pushed. | — |
+| D6 | Pause used to trap funds. | Pause stops new circles, joins and collections only. Claims, refunds and exits always work. | — |
+| D7 | Fee raised on a running circle, or above reason. | Fee fixed at creation. Hard maximum in code. Changes through the timelock. | — |
+| D8 | Rounding or share-price manipulation in the group pot. | Members' holdings are recorded in vault shares; rounding always favours the pot; minimum first deposit. | — |
+| D9 | Schedule manipulated. | Clock time, with periods of days; the network's small timestamp tolerance is irrelevant at that scale. | — |
+| D10 | Member revokes their approval or empties their wallet. | Treated as a missed payment: debt recorded, flag raised. | The round's recipient is short. Accepted (trust only). |
+| D11 | The USDC issuer freezes a circle contract's address. | None possible. | Funds in that circle are stuck. Accepted; inherent to USDC. |
+| D12 | The vault loses value or cannot pay out at once. | Claims settle against what is there; members can take vault shares directly. Vault chosen for conservative collateral. | Loss of principal is possible and disclosed. |
+| D13 | Trade returns less than shown. | Exact approval to 0x's fixed spending contract; on-chain minimum-balance check in the same atomic batch. | Slippage within the shown bound. |
+| D14 | Wrong 0x contract approved. | Spending contract address compiled in; the swap contract itself is never approved. | — |
+| D15 | Malicious factory settings. | Settings change only through the 48-hour timelock, are bounded by hard maximums, and affect new circles only. | — |
+| D16 | Deployer key retains power. | Deployer is given no role; verified by reading the chain after deployment. | — |
+| D17 | Trailing Builder Code data changes behaviour. | Contracts ignore trailing data; tested. | — |
 
-### Backend and providers
+### E. Admin and operations
 
-| ID | Threat | Control | Checked by | Status |
-|---|---|---|---|---|
-| T10 | Forged or replayed Morapay webhook credits a user or marks a payout complete. | Signature verified over raw bytes, duplicates dropped, then order status re-read through a signed request. Spendable balance changes only on confirmed ledger credit. | Replay and forgery tests; S5. | Planned |
-| T11 | Double spend through retries or ambiguous submission. | Idempotency key on every money action. On an ambiguous result, look up the original hash before building anything new. | Fault-injection tests. | Planned |
-| T12 | One user reads or acts on another user's goals, orders or circles. | Object-level authorisation on every route; ownership bound into quotes and intents. | Authorisation test suite; penetration test. | Planned |
-| T13 | Fee payer or sponsor account drained by abuse. | Fee payer only wraps transactions that match a recorded intent. Accounts sponsored only after identity verification, one per person. Small balances, daily limits, alerts. | Abuse tests; balance monitors. | Planned |
-| T14 | Hostile provider response (wrong asset, wrong recipient, worse rate). | Every provider-built transaction is checked against the quote the user approved: router, asset, recipient, minimum received. | Adapter tests with tampered responses. | Planned |
-| T15 | Displayed balance is wrong or stale and the user acts on it. | Ledger is the source of truth; reconciliation compares views to chain state; stale values are labelled with their time. | Reconciliation tests; drift alerts. | Planned |
-| T16 | Identity data leaks through logs, error reports or support tools. | Separate store with narrow access; allow-listed fields to Sentry; no card images captured or kept. | Captured-event review before the pilot. | Planned |
-| T17 | Staff tool or compromised staff login moves money. | Staff tools have no send function. Staff MFA with hardware keys. Audit log. | Design review; penetration test. | Planned |
+| # | Threat | Controls | What remains |
+|---|---|---|---|
+| E1 | One admin key stolen. | 2-of-3 Safe; devices from two manufacturers in three places. | — |
+| E2 | Two admin keys stolen, or the founder coerced. | 48-hour timelock, alerts on every queued action, Guardian pause. Admin cannot reach member funds in any case. | Hostile settings for future circles after 48 hours if unnoticed. |
+| E3 | Safe signing screen shows one thing and signs another. | Hash recomputed with an independent tool on a second device; simulated; compared with the hardware wallet's screen. Delegate-calls refused unless individually justified. | — |
+| E4 | A Safe add-on module grants hidden powers. | No modules or guards installed. Checked on-chain on a schedule. | — |
+| E5 | Guardian key stolen. | It can pause and extend a grace period within a fixed bound. It cannot un-pause, change settings or touch funds. Admin un-pauses and replaces it. | Nuisance pauses. |
+| E6 | Founder unavailable (sole key holder). | Written recovery instructions; Guardian can pause; running circles need no admin to complete. | No settings changes or un-pause until resolved. **Closed before public launch.** |
+| E7 | Treasury drained. | 2-of-3 Safe. Holds fees only, never user funds. | Loss of fees. |
+| E8 | Vendor dashboard takeover (Privy, cloud, on-ramp, GitHub, Apple, domain). | Hardware-key login everywhere; minimal seats; alerts on configuration change. Domain: registrar lock and DNSSEC, since the domain anchors passkeys and links. | — |
+| E9 | Privy's fee wallet for Goals is controlled by the app secret alone. | An authorisation key is added to it; swept to the Treasury Safe. **(to prove, 5)** | — |
 
-### Contracts
+### F. Third parties and the network
 
-| ID | Threat | Control | Checked by | Status |
-|---|---|---|---|---|
-| T18 | Host or member withdraws more than their entitlement. | No host withdrawal. Payouts follow a fixed schedule. Invariant: entitlements always equal the balance held. | Property and fuzz tests; independent review. | Planned |
-| T19 | Admin key steals or locks funds. | No admin withdrawal and no upgrade function. Pause affects new deposits only. | Code review; tests that claims work while paused. | Planned |
-| T20 | A bug drains more than the pilot can afford. | Caps on-chain per contribution, per circle and globally. One contract instance per circle. | Cap tests; deployment check. | Planned |
-| T21 | Contract storage expires and funds become unreachable. | Lifetime extended on every interaction and by a worker; restore path tested. | Expiry tests on a local ledger. | Planned |
-| T22 | Known vulnerable library version. | Dependencies pinned to versions that include the 2026 fixes; advisories monitored. | Dependency audit in CI. | Planned |
-| T23 | Deployed code differs from reviewed code. | Reproducible build; hash recorded and compared before the multisig signs the deployment. | Deployment checklist. | Planned |
+| # | Threat | Controls | What remains |
+|---|---|---|---|
+| F1 | Base stalls. | Read-only mode; clock-based schedules; bounded grace extension by the Guardian. | Delay. |
+| F2 | Base is upgraded with no delay in a harmful way. | None in our control. Monitor announcements. | Accepted; inherent to Base. |
+| F3 | USDC paused or a user's address frozen. | Pull claims isolate the effect to that address. | That user's funds are frozen by the issuer. |
+| F4 | Card provider fails after taking payment. | Balance credited only on arrival on-chain; order status shown; the provider's support path linked. | Dispute is between user and provider. |
+| F5 | Card fraud and chargebacks. | The provider is the merchant and carries its own checks. | Provider may ban a user. |
+| F6 | 0x returns a hostile route. | D13 bounds any route. | — |
+| F7 | Price feed wrong or stale. | Display only, with its time. Trades use the live quote and on-chain minimum. | — |
+| F8 | Sponsorship provider down. | Actions queue with a clear message; nothing is half-done because batches are atomic. | Delay. |
 
-### Admin keys, pipeline and accounts
+### G. People and circles
 
-| ID | Threat | Control | Checked by | Status |
-|---|---|---|---|---|
-| T24 | One stolen device or laptop gives admin control. | 2-of-3 multisig on hardware wallets in three places. Guardian key can only pause. | Key ceremony pair tests. | Planned |
-| T25 | Secret committed to the repository. | Pre-commit hook and CI scan with a rule for Stellar seeds. | CI on every push. | **In place** |
-| T26 | Malicious GitHub Action or dependency. | Only GitHub-owned actions allowed; pinned to commit; workflow token read-only; binaries verified by checksum. | Repository settings; CI. | **In place** for CI. Planned for app and API dependencies. |
-| T27 | Unreviewed change reaches main. | Protected branch with required checks and review. | Repository settings. | **Blocked:** needs a paid GitHub plan. See lock-down checklist. |
-| T28 | Takeover of GitHub, Apple, cloud, domain or email account. | Hardware security keys, no SMS fallback, registrar lock. | Lock-down checklist. | Founder action pending. |
-| T29 | CI or a developer machine submits a live transaction. | Only the production service can submit. Live validation needs explicit founder authorisation. | Pipeline review. | Planned |
-| T30 | Leftover credentials from the archived projects are still valid. | Revoke and rotate every secret from the old deployments. | Lock-down checklist. | Founder action pending. |
+| # | Threat | Controls | What remains |
+|---|---|---|---|
+| G1 | A member takes an early payout and stops paying. | Invite-only; automatic collection; new members last; debts recorded; account flagged and barred. | **The shorted member carries the loss. Accepted (trust only, no identity checks).** |
+| G2 | The same person returns under a new account. | New accounts go last in any circle. | With no identity checks, flags can be shed. Accepted. |
+| G3 | Fake accounts built up with small completed circles to earn early slots. | Completion counts weighted by amount is a later option. | Accepted during the pilot. |
+| G4 | Strangers recruited into circles by a scammer. | No public directory; warning at joining; the organiser has no special access to money. | Social engineering. |
+| G5 | Users believe Moolahub guarantees payouts or returns. | Plain statements at joining and at deposit; no promises in copy. | — |
 
-## 5. Risks accepted for the pilot
+### H. Rules and privacy
 
-Recorded in section 7 of the execution plan: Privy as the root of trust for user keys, yield from a venue with 2026 incidents, wrapped stock tokens, an unconfirmed ramp licence, contracts unaudited until after the pilot, and a single admin key holder. Each has a gate or a cap. None is accepted for public launch.
+| # | Threat | Controls | What remains |
+|---|---|---|---|
+| H1 | Service reaches a blocked country or a sanctioned person. | App Store availability; API location checks; wallet sanctions screening; the card provider's own rules. | Location can be disguised. |
+| H2 | Operating or promoting without a required licence. | Counsel's written view before the pilot and before each launch country; private invitations only. | **Open until counsel answers.** |
+| H3 | Money laundering through sends and circles. | Sanctions screening, monitoring of unusual flows. | No identity checks of our own. For counsel. |
+| H4 | Personal data misuse or breach. | Collect the minimum; retention rules; deletion in-app; processors listed. | Privy holds identifiers in the US. |
+| H5 | Public chain reveals a user's activity. | Never publish the link between a person and an address; handles resolve only for signed-in users. | Anyone who learns an address can see its history. |
 
-Outside our control: the USDC issuer can freeze a holder, and network validators can freeze an account. Both are disclosed to participants.
+## 4. Accepted risks
 
-## 6. Open questions
+D1, D11, D12, E6 (until public launch), F2, G1, G2, G3, A7 and H2 (until counsel answers) are accepted knowingly. They are listed with their reasons in section 17 of the architecture.
 
-1. Can Privy enforce passkey MFA on Stellar wallet signing? (S1)
-2. Does the hardware wallet show enough detail for contract calls, or only a hash? (Key ceremony rehearsal)
-3. Which entity is the regulated party in the Morapay flow? (Counsel, Morapay)
-4. Is the chosen DeFindex vault upgradable, and who is its Manager? (S2)
+## 5. When something goes wrong
+
+1. **Pause** new activity if contracts may be involved (Guardian).
+2. **Tell users** in the app and on the status page what is known.
+3. **Investigate** from chain data and logs; preserve evidence.
+4. **Fix**, review, and for contracts deploy a new implementation for new circles.
+5. **Un-pause** (Admin), then write up what happened and what changed.
+
+Report a vulnerability: `SECURITY.md`.

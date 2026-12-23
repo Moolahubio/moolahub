@@ -1,3 +1,3 @@
 # workers
 
-Ledger ingestion, settlement, reconciliation and push workers. Empty until Gate A passes.
+Indexer, reconciliation, keeper, notifications and pricing workers. Empty until Gate A passes.
