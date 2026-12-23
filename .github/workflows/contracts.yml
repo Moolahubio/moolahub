@@ -1,0 +1,67 @@
+name: contracts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - ".gitmodules"
+      - ".github/workflows/contracts.yml"
+  pull_request:
+    paths:
+      - "contracts/**"
+      - ".gitmodules"
+      - ".github/workflows/contracts.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: contracts
+    env:
+      FOUNDRY_PROFILE: ci
+    steps:
+      - name: Check out with pinned libraries
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      # Foundry's own action is not GitHub-owned, so the release is fetched
+      # directly and checked against a known checksum. The version matches the
+      # one used to develop and format the contracts.
+      - name: Install pinned Foundry
+        env:
+          FOUNDRY_VERSION: "v1.7.1"
+          FOUNDRY_SHA256: "cf7e688ed0c4c48adffca788b496076e31060b67ac5afe1e43dbb5499c20c88b"
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}"
+          curl -fsSL -o foundry.tar.gz \
+            "https://github.com/foundry-rs/foundry/releases/download/${FOUNDRY_VERSION}/foundry_${FOUNDRY_VERSION}_linux_amd64.tar.gz"
+          echo "${FOUNDRY_SHA256}  foundry.tar.gz" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/foundry"
+          tar -xzf foundry.tar.gz -C "${RUNNER_TEMP}/foundry" forge
+          rm foundry.tar.gz
+          echo "${RUNNER_TEMP}/foundry" >> "${GITHUB_PATH}"
+
+      - name: Show versions
+        run: forge --version
+
+      - name: Check formatting
+        run: forge fmt --check
+
+      - name: Build
+        run: forge build --sizes
+
+      - name: Test
+        run: forge test -vvv

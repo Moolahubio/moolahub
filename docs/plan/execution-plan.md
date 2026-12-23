@@ -36,7 +36,7 @@ If proof 3 or proof 4 fails, work stops and the account layer is reconsidered wi
 
 ## 3. Phase 0: Foundations (in progress)
 
-**Done:** old repositories archived; new private repository; organisation and repository lock-down; secret scanning in hook and CI; Xcode licence accepted.
+**Done:** old repositories archived; new private repository; organisation and repository lock-down; secret scanning in hook and CI; Xcode licence accepted; request drafts in `docs/requests/`; project scaffolding (contract workspace with pinned compiler and libraries, API skeleton with a health check only, Swift package, CI for each).
 
 **Still open (yours)** — details in `docs/security/lockdown-checklist.md`:
 
@@ -61,8 +61,9 @@ If proof 3 or proof 4 fails, work stops and the account layer is reconsidered wi
 
 **Mine**
 
-- Send-ready drafts in `docs/requests/` (Privy, counsel, on-ramp providers, audit firms).
-- Project scaffolding that needs no vendor: Swift package layout, contract workspace, API skeleton with no money endpoints, CI for build and tests.
+- Done: send-ready drafts in `docs/requests/` (Privy, counsel, on-ramp providers, audit firms).
+- Done: project scaffolding that needs no vendor: Swift package layout, contract workspace, API skeleton with no money endpoints, CI for build and tests.
+- Step-by-step notes for each account in the table above.
 
 **Exit:** accounts exist, requests sent, hardware ordered.
 
