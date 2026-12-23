@@ -1,6 +1,6 @@
 # Moolahub
 
-Native iOS savings app on Stellar mainnet: save alone toward goals, save together in circles, cash in and out with Mobile Money.
+Native iOS savings app on Base mainnet: save toward goals, save together in circles, buy assets in Market, and hold it all in a wallet you own.
 
 **Status:** Phase 0 (foundations). No product code yet. Nothing here has been audited.
 
@@ -9,16 +9,18 @@ Native iOS savings app on Stellar mainnet: save alone toward goals, save togethe
 | Path | Contents |
 |---|---|
 | `ios/` | Swift and SwiftUI app |
-| `api/` | TypeScript API |
-| `workers/` | Ledger ingestion, settlement, reconciliation, push |
-| `contracts/` | Soroban contracts for savings circles |
+| `api/` | TypeScript API: intents, relay, read models |
+| `workers/` | Indexer, reconciliation, keeper, notifications, pricing |
+| `contracts/` | Solidity contracts for circles |
 | `shared/` | API contract and the pinned asset and contract registry |
 | `infra/` | Infrastructure definitions |
-| `docs/` | Plan, decisions, security, spike records |
+| `docs/` | Architecture, plan, decisions, security, proofs, requests |
 
 ## Start here
 
-- `docs/plan/execution-plan.md`: scope, phases and gates
+- `docs/architecture/base-architecture.md`: the complete design
+- `docs/plan/execution-plan.md`: phases and gates
+- `docs/proofs/proof-record.md`: what must be proven before code depends on it
 - `docs/security/threat-model.md`: what we defend and how
 - `docs/security/key-ceremony.md`: how admin keys are created and used
 - `CLAUDE.md`: rules that apply to every change

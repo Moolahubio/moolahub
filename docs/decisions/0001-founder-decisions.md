@@ -1,6 +1,6 @@
 # 0001: Founder decisions for the Stellar rebuild
 
-**Date:** 18 December 2026 · **Status:** Decided
+**Date:** 18 December 2026 · **Status:** Partly superseded by record 0003 (20 December 2026). Rows 1, 2, 8 and 10 still stand. Rows 3 to 7 and 9 are replaced. The documents this record points to were removed with the Stellar design.
 
 ## Context
 

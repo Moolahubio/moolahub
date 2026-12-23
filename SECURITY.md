@@ -10,9 +10,9 @@ We aim to acknowledge reports within two working days.
 
 ## Scope
 
-- The iOS app, API, workers and Soroban contracts in this repository
-- Deployed Moolahub contracts and services on Stellar mainnet
+- The iOS app, API, workers and Solidity contracts in this repository
+- Deployed Moolahub contracts and services on Base mainnet
 
 ## Never send us
 
-Seed phrases, secret keys, passwords, one-time codes or identity documents. Moolahub staff will never ask for them.
+Seed phrases, private keys, passwords, one-time codes or identity documents. Moolahub staff will never ask for them.

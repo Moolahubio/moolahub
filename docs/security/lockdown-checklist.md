@@ -1,6 +1,6 @@
 # Lock-down checklist
 
-**Date:** 18 December 2026
+**Date:** 18 December 2026, revised 20 December 2026 for Base
 
 Phase 0 is complete when every item is ticked or has a recorded decision.
 
@@ -14,8 +14,9 @@ Phase 0 is complete when every item is ticked or has a recorded decision.
 - [x] Repository: squash merges only; branches deleted after merge; wiki and projects off.
 - [x] Repository: dependency alerts and automated security updates on.
 - [x] Repository: only GitHub-owned actions may run; workflow token is read-only; workflows cannot approve pull requests.
-- [x] Secret scanning as a pre-commit hook and in CI, with a rule for Stellar secret seeds. Tested: a seed-shaped string is caught; public account and contract addresses are not.
+- [x] Secret scanning as a pre-commit hook and in CI, with rules for Ethereum private keys and recovery phrases. Tested on 20 December 2026: a key assigned to a key-like name is caught; transaction hashes, public addresses and the Builder Code suffix are not.
 - [x] Code owners file and pull request checklist.
+- [x] Xcode licence accepted on the development Mac.
 
 ## Could not be done on the current GitHub plan
 
@@ -24,7 +25,7 @@ The organisation is on GitHub's free plan. Two controls are unavailable for priv
 - [ ] **Protected main branch** (required checks, required review, no force pushes). Needs the Team plan.
 - [ ] **GitHub's own secret scanning and push protection.** Needs a paid add-on. Our own scan covers this in the meantime.
 
-**Decision needed:** upgrade the organisation to the Team plan. Until then, the rule is by convention: nothing goes to `main` except through a pull request with a green scan.
+**Decided on 21 December 2026:** stay on the free plan. These two controls therefore stay unavailable. The rule is by convention: nothing goes to `main` except through a pull request with a green scan. Nothing technical stops a direct or forced push to `main`, so account security (two-factor, one member) carries the weight.
 
 ## Founder actions: accounts
 
@@ -36,9 +37,21 @@ Only the account owner can do these.
 - [ ] GitHub organisation: review authorised third-party applications and remove those tied to the archived projects.
 - [ ] Set up signed commits (SSH signing with a hardware-backed key), then require them once branch protection is available.
 - [ ] Apple: two-factor on the account holder's Apple ID with security keys; review who has access in App Store Connect and with which role.
-- [ ] Domain registrar: hardware-key login, registrar lock on, DNSSEC on.
+- [ ] Domain registrar: hardware-key login, registrar lock on, DNSSEC on. The domain anchors passkeys and app links, so it is as sensitive as a signing key.
 - [ ] Company email: hardware-key login for every mailbox that can reset another account's password, especially `team@`.
-- [ ] Privy, DeFindex, Soroswap dashboards: strongest available login protection; remove unused team members and old API keys.
+- [ ] Privy dashboard: strongest available login protection; only the founder as a member; old apps and API keys from the archived project removed.
+
+## Founder actions: new accounts for Base
+
+Create each with the company email and hardware-key login. Credentials stay with the founder; none are pasted into chat or committed.
+
+- [ ] Privy: a development app and a production app. Bundle identifier added to allowed app identifiers. Client-initiated transactions off.
+- [ ] Base dashboard: project created; Builder Code registered.
+- [ ] Coinbase Developer Platform: project for the fallback paymaster and attribution data.
+- [ ] Two independent node providers.
+- [ ] 0x: API key.
+- [ ] MoonPay and Transak: partner applications (request 03).
+- [ ] Market-data provider with a commercial licence.
 
 ## Founder actions: leftovers from the archived projects
 
@@ -49,16 +62,17 @@ Archiving the repositories does not switch off anything that was deployed from t
 - [ ] Decide what happens to the old database, including waitlist sign-ups: keep under a retention rule, or export and delete.
 - [ ] Decide whether the marketing site stays as is. Its repository is archived, so it cannot be updated until a new one exists.
 - [ ] Confirm no old deployment key or webhook still points at the organisation.
+- [ ] The archived project deployed test contracts on test networks only. Confirm no key from it is reused for anything new.
 
 ## Founder actions: equipment and environment
 
-- [ ] Order four hardware wallets and two hardware security keys, direct from the manufacturers.
-- [ ] Choose three storage locations for devices and seed backups.
-- [ ] Accept the Xcode licence on the development Mac (`sudo xcodebuild -license`). Builds and some command-line tools fail until this is done.
-- [ ] Confirm the cloud provider (see `docs/decisions/0002-cloud-provider.md`) and create separate staging and production projects with billing alerts.
+- [ ] Order four hardware wallets from two manufacturers and two hardware security keys, direct from the manufacturers.
+- [ ] Choose three storage locations (see `key-ceremony.md`, section 2).
+- [ ] A separate phone or computer for checking Safe transactions.
+- [ ] Google Cloud (decided, `docs/decisions/0002-cloud-provider.md`): create separate staging and production projects with billing alerts and hardware-key login.
 
 ## Still to do in Phase 0
 
-- [ ] Rehearse the key ceremony with a few cents of XLM once the devices arrive.
-- [ ] Send the six requests in `docs/requests/`.
-- [ ] Start the grant and audit-programme application. Needs from the founder: team details, budget and timeline. Audit lead time is two to four months, so this should not wait for the pilot.
+- [ ] Rehearse the key procedure on Base Sepolia once the devices arrive.
+- [ ] Send requests 01 to 03 in `docs/requests/`. Request 04 is sent in Phase 3.
+- [ ] Founder decisions listed in section 14 of the execution plan.

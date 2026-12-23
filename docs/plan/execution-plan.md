@@ -1,202 +1,242 @@
-# Moolahub on Stellar Mainnet: execution plan
+# Moolahub on Base: execution plan
 
-**Date:** 18 December 2026 · **Status:** Approved by the founder on 18 December 2026 · Phase 0 in progress.
+**Date:** 20 December 2026 · **Status:** Draft for founder sign-off · **Built on** `docs/architecture/base-architecture.md` (approved 20 December 2026). This replaces the Stellar plan.
 
-This plan takes the ChatGPT build plan as the product scope, checks its claims against primary sources as of today, and turns it into an ordered build with hard gates. Where verification contradicted the plan, the correction is listed in section 2.
+The architecture says what is built. This says in what order, what must be true before each step, and who does it. There are no calendar dates here: each phase ends at a gate, and a gate passes on evidence, not on time.
 
 ---
 
-## 1. Where things stand
+## 1. Rules of the plan
 
-**Done today**
+1. **Proof before product.** Nothing is built on a vendor behaviour until it has been seen working with our own accounts and recorded in `docs/proofs/proof-record.md`.
+2. **Testnet before mainnet, tiny before real.** Everything runs on Base Sepolia first. The first mainnet use of anything is with a few cents.
+3. **The founder authorises every live transaction.** I prepare and explain; you sign. CI never submits to mainnet.
+4. **A feature whose gate has not passed is left out of the build.** It is not hidden behind a switch.
+5. **No sample data, ever.** Screens are built against real testnet state.
+6. **Each phase ends with a written record:** what was checked, what failed, what was changed.
 
-- `Moolahubio/app` renamed to `app-legacy` and archived (read-only, private). All 30 branches are preserved inside it.
-- `Moolahubio/Website` archived (read-only). The existing Vercel deployment keeps serving, but nothing new can be pushed to it.
-- No mainnet contracts existed in the old work (Monad testnet and Base Sepolia only), so no funds are affected.
+---
 
-**Your decisions so far**
+## 2. Gates
+
+| Gate | Passes when | Unlocks |
+|---|---|---|
+| **A: Account layer** | Proofs 1, 2 and 3 pass (sponsored send from Swift, Builder Code attributed, server cannot sign for a user). Proofs 1 and 2 may pass on either the Privy-sponsored path or the self-built path. | Any product code |
+| **B: Exit** | Proof 4 passes (key export, then a payment from an independent wallet). | Anyone other than the founder holding funds |
+| **Goals** | Proof 5 passes, including Privy's written answer on the fee wrapper. | Goals in a build |
+| **Market** | Proof 6 passes. | Market in a build |
+| **Funding** | Proof 7 passes with one provider. | Card funding in a build |
+| **Admin** | Proof 8 passes on Base Sepolia, then mainnet. | Mainnet contract deployment |
+| **C: Pilot** | Section 8 checklist complete. | The team-funded pilot |
+| **D: Public** | Section 10 checklist complete. | App Store release |
+
+If proof 3 or proof 4 fails, work stops and the account layer is reconsidered with you. Every other proof has a named fallback in the proof record.
+
+---
+
+## 3. Phase 0: Foundations (in progress)
+
+**Done:** old repositories archived; new private repository; organisation and repository lock-down; secret scanning in hook and CI; Xcode licence accepted.
+
+**Still open (yours)** — details in `docs/security/lockdown-checklist.md`:
+
+- Two-factor with hardware keys on GitHub, Apple, domain registrar and company email; require it for the organisation.
+- Restrict the "claude" GitHub App to this repository.
+- Shut down the old deployments and rotate their credentials.
+- Order four hardware wallets (two manufacturers) and two security keys.
+- Create the Google Cloud staging and production projects, with billing alerts (`docs/decisions/0002-cloud-provider.md`).
+- Send me: vector logo files, the wordmark typeface and its licence, the bundle identifier, the domain to use for links. **The last two block proofs 1 and 3:** Privy needs the bundle identifier, and passkeys need the domain.
+
+**New for Base (yours, with my step-by-step notes)**
+
+| Account | Purpose |
+|---|---|
+| Privy: two apps, development and production | Account layer. Production app created now, left unused until Gate C. |
+| Base dashboard | Register the Builder Code. |
+| Coinbase Developer Platform | Fallback gas sponsorship; attribution data. |
+| Two node providers | Independent reads for the indexer. |
+| 0x | Swap quotes. |
+| MoonPay and Transak | Card funding. Both applied for; one chosen at proof 7. |
+| Safe | No account needed; created at the key procedure. |
+
+**Mine**
+
+- Send-ready drafts in `docs/requests/` (Privy, counsel, on-ramp providers, audit firms).
+- Project scaffolding that needs no vendor: Swift package layout, contract workspace, API skeleton with no money endpoints, CI for build and tests.
+
+**Exit:** accounts exist, requests sent, hardware ordered.
+
+---
+
+## 4. Phase 1: Proofs
+
+Order matters. Each proof is small, uses throwaway code, and is recorded with evidence.
+
+| Order | Proof | Where |
+|---|---|---|
+| 1 | Sponsored, batched transaction from a Swift test app through a relay | Base Sepolia |
+| 2 | Builder Code attributed on that transaction | Base Sepolia, then one mainnet transaction |
+| 3 | Server cannot sign without the user; stolen inbox alone cannot sign; wallet has no signers | Base Sepolia |
+| 4 | Key export through the hosted page; payment from an independent wallet | Base Sepolia, then mainnet with cents |
+| 8 | Safes and timelock created and exercised | Base Sepolia (mainnet at Phase 4) |
+| 5 | Privy Earn deposit and withdrawal with the fee share | Mainnet with a few dollars (the vault is mainnet only) |
+| 6 | 0x trade with fee and balance check, both directions | Mainnet with a few dollars |
+| 7 | Card purchase delivering USDC on Base, with Apple Pay | Mainnet, smallest amount the provider allows |
+
+Proofs 5 to 7 need mainnet because the vault, the liquidity and the card providers are not on testnet in a meaningful form. Each is your transaction, with your go-ahead.
+
+**Exit:** Gate A and Gate B passed. Feature gates may pass later, each before its feature is built in.
+
+---
+
+## 5. Phase 2: Core
+
+Built in parallel once Gate A passes.
+
+**Contracts**
+
+- Rotating circle, group pot, factory, balance check.
+- Tests written first for the rules in the architecture: order signing, new-members-last, collection with a failing wallet, shortfall and debt, pull claims, pause behaviour, fee maximums, clock-based schedules.
+- Invariant tests: a circle's records always equal the money it holds; no call sequence lets anyone but the recipient receive a round.
+- Tests against the real USDC and vault code on a fork of Base.
+- Static analysis in CI. Public verification scripted.
+
+**Backend**
+
+- API with sign-in verification, the intent and relay path, idempotency, per-user sponsorship limits.
+- Indexer with two node providers, durable position, reorganisation handling.
+- Reconciliation and alerts. Keeper. Eligibility (location and sanctions screening).
+
+**iOS**
+
+- Design system from the brand.
+- Onboarding: sign-in, passkey MFA, wallet creation, consent.
+- The transaction-checking module, tested with hostile inputs.
+- Wallet: receive, send, activity.
+
+**Web:** domain association for passkeys and links, key-export page, legal pages, status page.
+
+**Exit:** on Base Sepolia, a new user can sign up, receive test USDC, send it, and see it settle; every action carries the Builder Code; the full contract test suite is green.
+
+---
+
+## 6. Phase 3: Features
+
+Each is added only after its gate.
+
+| Feature | Needs | Built |
+|---|---|---|
+| Goals | Goals gate | Deposit, withdraw, goal labels, interest shown from the vault |
+| Circles | Phase 2 contracts | Create, invite, accept and sign order, collection, claim, debts and flags, group pots |
+| Market | Market gate | Quote, confirm, trade, holdings |
+| Card funding | Funding gate | Hosted checkout, order tracking, credit on arrival |
+
+Also in this phase: notifications, support flow, statements, scam warnings, account deletion, local currency display, read-only mode.
+
+**During this phase the audit is booked.** Lead times at busy firms were six to eight weeks at the time of research, so the booking is made here even though the audit happens after the pilot.
+
+**Exit:** every feature works end to end on Base Sepolia (and on mainnet with tiny amounts where testnet cannot show it), in a TestFlight build used by the founder.
+
+---
+
+## 7. Phase 4: Mainnet readiness
+
+1. **Key procedure** (`docs/security/key-ceremony.md`): rehearsed on Base Sepolia, then performed on mainnet. Admin, Treasury and Guardian Safes and the timelock exist and have been exercised.
+2. **Deployment:** contracts deployed from a one-time key, verified publicly, roles handed to the timelock and Guardian, deployer left with nothing. Checked by reading the chain, not the deployment output.
+3. **First circle on mainnet:** the founder's own wallets, one-dollar rounds, run to completion, including a deliberately missed payment.
+4. **Monitoring live:** alerts for admin actions, unusual flows, wallet signer changes, gas credit, indexer lag, record mismatches.
+5. **Incident drill:** pause, announce, investigate, un-pause, on mainnet with the test circle.
+6. **Internal security review** of contracts, relay and the transaction-checking module, with findings fixed or recorded as accepted.
+7. **Restore drill** for the database.
+
+---
+
+## 8. Gate C: before the pilot
+
+- [ ] Gates A and B passed; each pilot feature's own gate passed.
+- [ ] Phase 4 items 1 to 7 complete and recorded.
+- [ ] The team's own pilot rules written down (section 12). Nothing in code enforces them.
+- [ ] Counsel has answered, in writing, at least: whether the pilot may run from Ghana with users abroad, and what may be said to invitees.
+- [ ] Privy's written answers received (convenience fee, limits, exit path).
+- [ ] Terms, risk disclosures and privacy notice in the app, with consent recorded.
+- [ ] Support inbox staffed and the circle dispute policy written.
+- [ ] The app states plainly that the contracts have not been externally audited.
+
+---
+
+## 9. Phase 5: Team-funded pilot
+
+- Invite-only, through TestFlight. Team members and people the team knows.
+- No limits in contracts or code. The team keeps to its own rules (section 12) and carries any loss.
+- A weekly written review: defaults, failed actions, support requests, reconciliation differences, gas spend, attribution coverage.
+- Any loss-of-funds bug, or any unexplained reconciliation difference, pauses new circles until understood.
+
+**Exit:** at least one rotating circle and one group pot completed by people other than the founder; no unresolved money discrepancy; pilot review written.
+
+---
+
+## 10. Phase 6: Audit and public launch (Gate D)
+
+- [ ] External audit complete; every high and medium finding fixed and re-checked.
+- [ ] Fixed contracts deployed as a new implementation for new circles. Pilot circles run to completion on the old one.
+- [ ] Second and third key holders in place; no single person can act as Admin. Their identities are not recorded here.
+- [ ] Bug bounty published.
+- [ ] Counsel's written view for each launch country.
+- [ ] App Store review passed, with availability limited to cleared countries.
+- [ ] Incident procedure rehearsed with the new key holders.
+
+---
+
+## 11. Later
+
+Stocks and ETFs in Market, cedi Mobile Money, automatic saving, priced payout slots. Each starts with its own proof and, where regulated, counsel's view.
+
+---
+
+## 12. Pilot rules (the team's own; not in code)
+
+Decided on 21 December 2026: there are no pilot limits in the contracts, the API or the app. The contracts behave in the pilot exactly as they will after launch, so what is tested is what ships. The team limits the pilot itself and carries any loss from bugs.
+
+What that means in practice:
+
+- Nothing in code stops an invitee from creating a large circle or depositing a large amount. The only controls are who is invited and what they are asked to do.
+- A bug in an unaudited contract can lose everything in the affected circle or pot. That loss is the team's.
+- An invitee who exports their key can act outside the app regardless.
+
+What is still written down before Gate C, because it costs nothing and is how the team "limits it ourselves":
+
+1. Who is invited, and that each has been told the contracts are unaudited and that the team, not Moolahub's users, is funding the test.
+2. The amounts the team intends to use, as a guideline for invitees.
+3. Who covers an invitee if their own money is lost to a bug.
+
+One limit stays in the contract because it is a product rule, not a pilot limit: a circle has 3 to 12 members, so that collection always fits in one transaction.
+
+---
+
+## 13. Who does what
+
+| You | Me |
+|---|---|
+| Create vendor accounts; hold every credential | Step-by-step notes for each; I never see passwords or secrets |
+| Buy and hold hardware wallets; sign every Safe transaction | Prepare each transaction, the independent check, and a plain explanation of what it does |
+| Send requests to Privy, counsel, providers and auditors | Drafts, and reading the answers against the design |
+| Authorise each live transaction | Everything on testnet; all code, tests and documents |
+| Product and legal decisions | Options with a recommendation, and the consequence of each |
+
+---
+
+## 14. Decisions
+
+**Made on 21 December 2026** (recorded in `docs/decisions/0004-pilot-and-operations.md`):
 
 | Topic | Decision |
 |---|---|
-| Starting point | Blank slate. No code, docs or layouts carried over. |
-| Design | Fresh design from the new brand: Pine `#0A3926`, Mist `#E9F7F1`, the infinity mark, serif wordmark. |
-| Wallet | Privy wallets, as in the ChatGPT plan. |
-| Savings | DeFindex yield in the pilot, tightly capped. |
-| Stocks | SODAX-wrapped stock tokens included in the pilot. |
-| GHS ramp | Morapay first. |
-| Admin keys | You alone for now: 2-of-3 across three hardware devices, plus a fourth device for the pause-only guardian key. |
-| Pilot cap | Not set. Built as a configurable hard cap; you set the figure before Phase 5. |
-| In place | Registered company and Apple organisation account, Ghana counsel, Privy/DeFindex/Soroswap accounts. |
-| Not in place | Verified Morapay merchant account. |
+| Pilot limits | None in contracts or code. The team limits the pilot itself and accepts any loss. |
+| Cloud provider | Google Cloud. |
+| GitHub plan | Free plan. Main branch is protected by convention only. |
+| Pilot countries | Any country that is not sanctioned, except the US and all of Europe (the EU, the UK, Switzerland and the rest of the continent). Confirmed 22 December 2026. |
+| Future key holders | Not disclosed. Never recorded in this repository. |
 
----
+**Still needed from you**
 
-## 2. What verification changed
-
-| ChatGPT plan assumed | What the sources say today | Effect on the plan |
-|---|---|---|
-| Privy's Swift SDK can do user-authorised Stellar signing | Stellar is Privy "Tier 2". The Swift SDK documents only Ethereum and Solana. Stellar signing is a server-side raw-sign call into Privy's enclave. Key export on iOS is a web view that shows only EVM and Solana. | Phase 1 spike S1 must pass before any product code. Fallback is named in advance. |
-| Recovery is a separate step | With Privy, recovery is simply signing in again. The sign-in method is the root of trust for the wallet. | A stolen email inbox must not be enough. Passkey MFA on the wallet is mandatory (S1 proves it). |
-| Blend is a sound underlying strategy | Two incidents in 2026: a community pool drained of about $10M in February (oracle misconfiguration), and in August the pool backing every v2 backstop lost about $717K. Backstops are impaired. About $7M of USDC is withdrawable in the main pool. No official post-mortems found. | Vault due-diligence gate (section 5) decides whether yield turns on. Caps are small. |
-| DeFindex vault roles are a detail | A vault deployed as upgradable lets its Manager replace the code entirely. | We only use a vault whose Manager is a known multisig, or one that is not upgradable. |
-| Soroswap is audited | The AMM and the older aggregator are audited. The Aggregator v3 contract the API uses now is not. Soroswap's own pool is thin (about $1M); it routes through other venues, including the one exploited in August. | Venue allowlist, small trade caps, slippage limits. |
-| RWA route might deliver real assets | Stock tokens do arrive on Stellar via SODAX, but as wrapped copies. SODAX's multisig can mint more. No proof of reserves. They are debt instruments with no shareholder rights. Not for US persons. Ghana eligibility not confirmed. The partner must geo-gate. | Stock gate (section 5). Disclosure on every stock screen. |
-| Morapay is the lead ramp | The API exists and lists Stellar USDC. No licensed entity is named. Test keys cannot run buys or sells, so it can only be tested with real money. Webhooks have no replay protection. | We add our own replay protection. Counsel must identify the regulated party before participants use it. |
-| KYC via Smile ID | L.I. 2523 is enforced since November 2026: no photographing or storing the Ghana Card; verification must be biometric against the NIA database. Smile ID's Ghana page says only "available upon request". | Written confirmation from a vendor connected to the NIA system is required. No card-capture screen. |
-| Non-custodial reduces regulatory scope | The Bank of Ghana lists non-custodial wallet providers among those that must register. Application pages are not yet published. A February directive halted public crypto advertising (secondary source). | Pilot recruitment is private invitation only. Counsel list in section 8. |
-| Launchtube-style relaying | Launchtube is retired. | Not needed: users hold standard accounts, so a simple fee-bump signer is enough. |
-
-Network facts pinned for the build (re-checked against the issuer's own pages before they are compiled in): Stellar mainnet is on Protocol 30. USDC issuer `GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN`, contract `CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75`. Circle can freeze a holder but cannot claw back. Validators have frozen accounts twice in 2026.
-
----
-
-## 3. Security design
-
-The rule that everything else follows from: **no single credential, device, vendor login or person-at-a-laptop can move a user's money.**
-
-### 3.1 User keys (Privy)
-
-- Each wallet's only owner is the user. No additional signers, no key quorum that includes Moolahub. The API checks this on every wallet at activation and on a schedule, and alerts if it ever changes.
-- **The phone checks what it signs.** Privy signs a 32-byte hash, which is blind by nature. The app therefore decodes the transaction itself, rebuilds the confirmation screen from the decoded contents (never from the server's description), and computes the hash locally with the mainnet passphrase compiled in. It refuses anything that does not match the user's intent exactly: wrong source account, any extra operation (especially one that adds a signer or changes thresholds), a destination or contract not in the pinned registry, an amount that differs, or a validity window longer than a few minutes.
-- The asset and contract registry is compiled into the app. Remote configuration can switch things off but can never add an asset, contract or destination.
-- Face ID before every money move. Sign-in by Apple, Google or passkey; no SMS codes; email code alone never unlocks the wallet.
-- New-device cooling-off: reduced limits for 48 hours after a new device signs in, with an alert to the previous device and email.
-- App integrity: Apple App Attest on API calls, certificate pinning, session tokens in the Keychain bound to the device, balances hidden in the app switcher, protection against look-alike recipient addresses.
-- No private key, seed or recovery material is ever stored in the app, the database, logs, Sentry or support tools.
-
-### 3.2 Admin keys (you)
-
-| Key | Protects | Where it lives | Can it touch user funds? |
-|---|---|---|---|
-| Contract admin | Raising caps, un-pausing | 2-of-3 multisig on three hardware wallets stored in three places | No. Circle contracts have no admin withdrawal and no upgrade function. |
-| Guardian | Pausing new deposits and joins, fast | One hardware wallet you carry | No. It can only pause. It cannot block claims, refunds or withdrawals. |
-| Treasury | Team pilot funds | Separate 2-of-3 multisig | Team funds only. |
-| Sponsor | Account reserves for new users | Cloud key service, non-exportable, small balance, topped up from treasury | No. |
-| Fee payer | Network fees | Cloud key service, non-exportable, small balance, daily spend limit | No. It only wraps transactions the user already signed and that match a recorded intent. |
-| Provider API secrets | Privy, DeFindex, Soroswap, SODAX, Morapay | Secrets manager, production separate from development | No. S1 proves the Privy app secret cannot sign alone. |
-
-- Contract deployments are signed offline by the 2-of-3, from a reproducible build whose hash is recorded.
-- GitHub, Apple, cloud, domain registrar and Privy dashboard: hardware security keys, no SMS fallback. GitHub organisation gets enforced two-factor, secret scanning with push protection, protected main branch, signed commits. (Two-factor enforcement and secret scanning are currently off on the organisation.)
-- Being the only key holder protects against theft and malware. It does not protect against you being unreachable. Before public launch, a second and third person should each hold a key.
-
-### 3.3 Circle contracts (the only custom code that holds money)
-
-- One isolated contract instance per circle, deployed by a factory from a pinned code hash. No upgrade path over funded circles; fixes ship as a new version and old circles run to completion.
-- Hosts can invite and propose terms. Nobody, including the host and Moolahub, can withdraw or redirect a pot. Payouts follow the fixed schedule and anyone can trigger them.
-- Caps enforced on-chain: per contribution, per circle, and a global ceiling in the factory equal to the pilot cap.
-- Pause stops new risk only. Claims and refunds always work.
-- Asset pinned to the exact USDC contract. Storage lifetime is extended on every interaction and by a worker.
-- Dependencies pinned to versions that include the 2026 fixes to the Soroban SDK and fixed-point maths library.
-- Tests: unit, property-based and fuzz tests, invariant checks (entitlements always equal the balance held), and runs against a snapshot of mainnet state.
-
-### 3.4 Backend
-
-- Every money action follows one path: expiring intent, simulate and build, user approval on the phone, exact-envelope validation on the server, submit, reconcile. Idempotency keys throughout. An acknowledged submission is never treated as settled.
-- The Stellar ledger is the source of truth for balances. The database is a rebuildable view with its own durable ingestion cursor.
-- No endpoint can send money on its own. Staff tools are read-only for funds, with an audit log.
-- Morapay webhooks are treated as hints: signature verified, duplicates dropped, then the order status is re-read through a signed request before anything changes.
-- Identity data sits in a separate store with narrow access and a retention schedule. Sentry receives only scrubbed events.
-
-### 3.5 What "mainnet only" means for testing
-
-The release build is pinned to mainnet and rejects any other network at build, signing and submission. Automated tests run on a local in-memory ledger and against mainnet snapshots; these never ship and contain no fake figures in the app. The first live deployment of anything is on mainnet, with team wallets and amounts under one dollar.
-
----
-
-## 4. Build phases and gates
-
-Durations are estimates and depend mostly on vendors and counsel.
-
-| Phase | What happens | Gate to pass |
-|---|---|---|
-| **0. Foundations** (about 1 week) | New private repo `moolahub` (iOS, API, workers, contracts, shared schemas, infrastructure). Organisation lock-down. Hardware wallets and security keys ordered. Key ceremony written and rehearsed. Cloud projects and secrets manager. Threat model. Vendor and counsel requests sent (section 8). Grant and audit-programme application started, because audit lead time is two to four months. | Lock-down checklist complete. |
-| **1. Proving spikes** (about 2–3 weeks) | Throwaway code, team wallets, dust amounts on mainnet. See section 5. | **Gate A:** S1 passes all nine checks, or the wallet model changes before product code starts. |
-| **2. Core platform** | API contract, database, intent engine, ledger ingestion and reconciliation, sponsor and fee services, asset registry. Design system and component library from the new brand. Onboarding, identity verification, wallet activation, Home, Wallet (send, receive, history). | A staff member completes onboarding to first received payment on a real iPhone. |
-| **3. Money features** | In this order: Savings and Goals, GHS cash-in and cash-out, crypto swaps, stock tokens, circles (accumulation without yield, then rotation). Each ships only when its Phase 1 spike has passed. | Each feature's round trip works with team funds and reconciles to the cent. |
-| **4. Hardening** | Independent review of the circle contracts before any participant funds. API penetration test. Key ceremony performed. Contracts deployed through the multisig. Pause drill, backup restore drill, Sentry scrubbing test. | No open critical or high findings. Drills pass. |
-| **5. Internal mainnet readiness** | Staff use the release build with small amounts across every flow. Pilot cap set. | The ChatGPT plan's stage 1 checklist, plus counsel's written approval for the pilot. |
-| **6. Invite-only pilot** | Team-funded cohort runs at least one full circle cycle. | Every balance and claim closed out and reconciled. |
-| **7. Stabilise, audit, launch** | Fix pilot bugs, freeze a release candidate, external audit, fixes, retest, App Review, public rollout with limits. | Auditor sign-off. Regulatory approvals. Second and third key holders in place. |
-
----
-
-## 5. Phase 1 spikes: pass or fail, in writing
-
-**S1. Privy wallet on a real iPhone.** All of these must pass:
-
-1. Create a user-owned Stellar wallet with no additional signers.
-2. Sign a payment and have the network accept it.
-3. Sign a smart-contract call (DeFindex deposit) and have it accepted.
-4. Sponsored account creation, USDC trustline and fee-bump all work.
-5. Sign in on a second, clean iPhone and sign again.
-6. Export the key and use it in an independent Stellar wallet (independent exit).
-7. Negative test: the server, holding every secret we have, cannot produce a signature.
-8. Negative test: control of the user's email inbox alone cannot produce a signature.
-9. The app decodes the transaction, shows its contents and computes the hash itself; a tampered transaction from the server is rejected.
-
-If any fail and Privy cannot fix it in writing with a date: keep Privy for sign-in and move signing to a key created on the phone, with recovery split between the user's iCloud Keychain and Moolahub so neither can act alone.
-
-**S2. DeFindex.** Deposit and withdraw one dollar. Withdraw once directly from the contract without DeFindex's API. Vault due diligence: who the Manager is, whether it is a multisig, whether the vault is upgradable, which pool it uses, whether that pool's backstop is funded, exit liquidity against our cap. *Fail means Goals launch holding plain USDC with yield switched off.*
-
-**S3. Soroswap.** Quote, build, verify on device, swap, for each pair we intend to list. *Fail on a pair means that pair is not listed.*
-
-**S4. SODAX stock tokens.** Buy and sell one token both ways to the same wallet. Trigger and observe a refund. Written confirmation that Ghana residents are eligible. Counsel's written view. *Fail on any means stocks are compiled out of the pilot build, not hidden behind a switch, because Apple rejects hidden features.*
-
-**S5. Morapay.** After merchant verification: a 20 GHS cash-in and a cash-out on MTN, each reconciled on both the Mobile Money and Stellar sides. Late and duplicate webhook behaviour observed. Licensed entity identified. *Fail means SeevCash or Chipper Cash is assessed next; participants do not join until one ramp passes.*
-
-**S6. Identity verification.** A real biometric check against the national database from an iPhone, with nothing retained beyond a reference and result.
-
----
-
-## 6. The app
-
-- Native Swift 6 and SwiftUI. Four tabs: Home, Save, Trade, Wallet.
-- Every figure on screen comes from a live source. A new wallet starts empty. When a source is down, the last verified value is shown with its time, or "unavailable". No sample data, no placeholder charts.
-- Confirmation screens show the exact amount, destination, fees, minimum received and expiry, taken from the decoded transaction.
-- Dynamic Type, VoiceOver, light and dark appearance built into the component library from the start.
-- Pilot builds carry the label "Private pilot · Mainnet · Real funds".
-- Copy is calm and plain: sentence case, no hype, no promises about returns.
-
----
-
-## 7. Risks you have accepted, and what contains them
-
-| Choice | Risk | Containment |
-|---|---|---|
-| Privy wallets | Undocumented on iOS for Stellar; Privy's infrastructure and the sign-in method are the root of trust. | Gate A. Mandatory passkey MFA. On-device transaction checking. Named fallback. |
-| Yield in the pilot | Underlying pool has had two incidents this year; funds could be lost or stuck. | S2 due diligence. Team funds only. Small caps. Tested direct exit. |
-| Stock tokens in the pilot | Wrapped debt tokens with issuer mint risk; App Store and securities-law exposure. | S4 gate. Counsel's written view first. Geo-gating. Per-user cap. Full disclosure. |
-| Morapay first | Unconfirmed licensing; real-money testing only. | S5 gate. Own replay protection. Fallback providers assessed in parallel if S5 stalls. |
-| Pilot before external audit | Custom contracts hold real money unaudited. | Independent contract review in Phase 4. On-chain caps. Team funds only. No upgrade path. |
-| Sole key holder | No one else can pause or recover if you are unavailable. | Guardian pause key. Documented procedure. More holders before public launch. |
-
----
-
-## 8. What I need from you
-
-**To start Phase 0**
-
-1. Approval of this plan, or changes.
-2. Logo files as vectors (SVG or PDF) and the name and licence of the wordmark typeface.
-3. The app's bundle identifier. (Repo created as `Moolahubio/moolahub`, private.)
-4. Four hardware wallets (three for the multisig, one for the guardian) and two hardware security keys ordered.
-5. Choice of cloud provider, or my recommendation accepted in Phase 0.
-
-**Requests only you can send (I will draft each one)**
-
-- **Privy:** written confirmation of Swift signing, wallet MFA and key export for Stellar.
-- **Morapay:** start business verification; ask which licensed entity stands behind the service, and for address and memo rules.
-- **DeFindex:** the exact USDC vault address, its Manager, and whether it is upgradable.
-- **SODAX:** integrator key; written eligibility for Ghana residents; the restricted-jurisdictions list.
-- **Identity vendor:** written confirmation of a workflow connected to the national verification system that works from an iPhone.
-- **Counsel:** registration under the virtual asset law for a non-custodial wallet; treatment of yield, rotating savings and stock tokens; whether a private invitation breaches the advertising directive; data protection registration; who the regulated party is in the Morapay flow.
-
-**Before Phase 5**
-
-- The pilot cap, cohort size and per-participant allowance.
-
----
-
-## 9. Next step
-
-On your approval I start Phase 0: create the empty private repo, lock down the organisation, write the key ceremony and threat model, and draft the six requests above. No mainnet transaction is sent in Phase 0.
+1. Bundle identifier and link domain. These block proofs 1 and 3, so they block Gate A.
