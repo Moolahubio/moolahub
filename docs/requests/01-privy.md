@@ -21,7 +21,8 @@ We are building a native iOS app (Swift SDK) on Base mainnet with embedded Ether
 
 5. Your `dataSuffix` support is documented for the React and Expo SDKs. Is there an equivalent for the REST API or the Swift SDK?
 6. If we append the suffix to calldata ourselves in a sponsored REST request, does it end up at the end of the user operation's call data, where Base's indexers read it? Or is it wrapped inside an inner call?
-7. If neither is supported, do you recommend your native-mobile account abstraction pattern (our own bundler and paymaster, the phone signing the operation hash) for this?
+   Your published API schema lists `experimental_data_suffix` on `eth_sendTransaction` and `wallet_sendCalls`. Is it supported together with `sponsor: true`, and does it land at the end of the user operation's call data?
+7. If neither is supported, do you recommend your native-mobile account abstraction pattern (our own bundler and paymaster, the phone signing the operation hash) for this? Can it keep the user's existing address, rather than creating a separate smart wallet?
 
 **Cost and limits**
 
@@ -45,7 +46,11 @@ We are building a native iOS app (Swift SDK) on Base mainnet with embedded Ether
 19. Key export is not available natively in Swift. Is a hosted page using the React SDK inside a web view the supported route? Is native export planned?
 20. Sponsorship delegates the user's address to your account implementation (EIP-7702). After export, can the user remove that delegation from another wallet? Are there known problems with on-ramps or exchanges sending to delegated addresses?
 21. What is the documented path for users to reach their funds during an extended Privy outage? Is there an uptime commitment on the standard plans?
-22. When exactly is MFA re-requested after a successful check, and can we require it for every signature?
+22. When exactly is MFA re-requested after a successful check, and can we require it for every signature? Does `generateAuthorizationSignature` in Swift trigger it?
+23. `POST /v1/wallets/authenticate` exchanges a user's access token for a signing key. For a user with MFA enrolled, is it always refused without an MFA token? Can we switch this endpoint off for our app?
+24. Is a signed request that carries no idempotency key protected against being executed twice?
+25. Does key export through Privy Home require MFA? Can we switch Privy Home off?
+26. Could a dashboard member alone turn on custom JWT authentication for our app, and could it then act for existing users?
 
 Thank you. We are happy to join a call, but would like the answers in writing as well, since they decide how we build.
 
@@ -60,4 +65,5 @@ Thank you. We are happy to join a call, but would like the answers in writing as
 | 13 | Required for the Goals gate. |
 | 14 | Whether fees reach the Treasury Safe directly (threat E9). |
 | 18 | Confirmed independently by proof 3 regardless of the answer. |
+| 23 | Whether mandatory MFA fully closes the gap in threat A3. |
 | 20, 21 | Proof 4 and the accepted-risk statement shown to users. |

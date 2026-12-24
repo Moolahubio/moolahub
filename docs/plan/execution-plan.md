@@ -45,25 +45,26 @@ If proof 3 or proof 4 fails, work stops and the account layer is reconsidered wi
 - Shut down the old deployments and rotate their credentials.
 - Order four hardware wallets (two manufacturers) and two security keys.
 - Create the Google Cloud staging and production projects, with billing alerts (`docs/decisions/0002-cloud-provider.md`).
-- Send me: vector logo files, the wordmark typeface and its licence, the bundle identifier, the domain to use for links. **The last two block proofs 1 and 3:** Privy needs the bundle identifier, and passkeys need the domain.
+- Send me: vector logo files, the wordmark typeface and its licence, the bundle identifier, the domain to use for links. **The bundle identifier blocks proof 1. The domain blocks the passkey checks in proof 3.** So does a paid Apple membership in the company's name, if there is not one already.
 
-**New for Base (yours, with my step-by-step notes)**
+**New for Base (yours; step-by-step notes in `docs/setup/accounts.md`)**
 
 | Account | Purpose |
 |---|---|
 | Privy: two apps, development and production | Account layer. Production app created now, left unused until Gate C. |
 | Base dashboard | Register the Builder Code. |
-| Coinbase Developer Platform | Fallback gas sponsorship; attribution data. |
+| ~~Coinbase Developer Platform~~ | Skipped (founder, 23 December 2026). Only needed if Privy's sponsored path fails proof 1 or 2; attribution is reported from our own indexer instead. |
 | Two node providers | Independent reads for the indexer. |
 | 0x | Swap quotes. |
-| MoonPay and Transak | Card funding. Both applied for; one chosen at proof 7. |
+| MoonPay | Card funding. Allows buying in Ghana, Nigeria and Kenya, but not in Côte d'Ivoire, Senegal or Uganda (checked 23 December 2026). |
+| Transak | On hold. Its country list does not include Ghana, Nigeria or Kenya, so it is not a working fallback there. Ask in writing first. |
 | Safe | No account needed; created at the key procedure. |
 
 **Mine**
 
 - Done: send-ready drafts in `docs/requests/` (Privy, counsel, on-ramp providers, audit firms).
 - Done: project scaffolding that needs no vendor: Swift package layout, contract workspace, API skeleton with no money endpoints, CI for build and tests.
-- Step-by-step notes for each account in the table above.
+- Done: step-by-step notes for each account in the table above (`docs/setup/accounts.md`).
 
 **Exit:** accounts exist, requests sent, hardware ordered.
 
@@ -240,4 +241,5 @@ One limit stays in the contract because it is a product rule, not a pilot limit:
 
 **Still needed from you**
 
-1. Bundle identifier and link domain. These block proofs 1 and 3, so they block Gate A.
+1. Bundle identifier (blocks proof 1) and link domain (blocks the passkey checks in proof 3). Both block Gate A.
+2. Whether the company already has a paid Apple Developer membership as an organisation. Proof 3 needs one.

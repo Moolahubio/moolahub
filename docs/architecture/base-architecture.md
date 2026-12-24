@@ -35,7 +35,7 @@ This is the complete design. The order of work is in `docs/plan/execution-plan.m
 | Part | What it is | Holds user money? |
 |---|---|---|
 | iOS app | Native Swift and SwiftUI. Privy Swift SDK for sign-in and signing. | No. Keys are in Privy's enclave under the user's control. |
-| Moolahub API | TypeScript service. Builds transactions, relays them to Privy for sponsored sending, serves read models. | No. Cannot sign for a user. |
+| Moolahub API | TypeScript service. Builds transactions, relays them to Privy for sponsored sending, serves read models. | No. Cannot sign for a user who has MFA on (section 3). |
 | Workers | Indexer, reconciliation, keeper, notifications, pricing. | No. The keeper holds a little ETH for its own gas. |
 | Circle contracts | Rotating circle and group pot, deployed per circle by a factory. | **Yes.** The only custom code that holds money. |
 | Safes and timelock | Admin, Guardian and Treasury Safes. | Treasury holds Moolahub's fees only. |
@@ -68,7 +68,8 @@ Privy's Swift SDK cannot send a sponsored transaction or batch calls on its own;
 
 **Rules for our backend**
 
-- It never asks Privy for a user signing key and never stores a user's access token beyond the request that carried it.
+- It never asks Privy for a user signing key and never stores a user's access token beyond the request that carried it. This matters: Privy's API returns a user's signing key to anyone holding both our app secret and that user's live access token. Only the user's MFA stops it, which is why MFA is mandatory and why the API must never log or keep a token.
+- Access tokens and the app secret are handled by separate services where possible, so one compromise does not yield both.
 - It relays only requests carrying the user's authorisation signature.
 - "Allow transactions from the client" is off in Privy, so sponsored gas can only be spent through our relay, which only relays our own intent templates.
 - Who can freeze or delete users in the Privy dashboard is restricted and logged, since that blocks sign-in.
@@ -76,7 +77,7 @@ Privy's Swift SDK cannot send a sponsored transaction or batch calls on its own;
 **Recovery and exit**
 
 - New phone: sign in again and pass MFA.
-- Key export is not native on iOS. We host a small web page for it and open it inside the app. It works only while Privy is online.
+- Key export is not native on iOS. We host a small web page for it and open it inside the app. It works only while Privy is online. Privy's own site (Privy Home) also offers export and is on by default for apps with email or Google sign-in; whether it demands MFA is not documented, so it stays off unless proof 4 shows that it does.
 - If Privy is down, users cannot move funds until it returns. This is a known limit of the design (section 17).
 
 **What Privy cannot do, and what we do instead**
@@ -86,7 +87,7 @@ Privy's Swift SDK cannot send a sponsored transaction or batch calls on its own;
 | No scheduler; no weekly spending limits | Recurring contributions are enforced by the circle contract (section 6), not by a server-side signer. |
 | A server signer would bypass the user's MFA | We add no server signers. |
 | No stocks product; no cedi on-ramp | Separate providers (sections 7 and 8). |
-| No Builder Code support in Swift or its REST API | We add the code ourselves and must prove it survives (section 4). |
+| No documented Builder Code support in Swift. Its REST schema has an `experimental_data_suffix` field, but no page explains it. | We test that field first and must prove where the code lands (section 4). |
 
 ---
 
@@ -94,12 +95,12 @@ Privy's Swift SDK cannot send a sponsored transaction or batch calls on its own;
 
 A Builder Code is a short identifier registered on Base's dashboard. Attribution works by appending a fixed suffix to the end of a transaction's data; indexers read it afterwards. Contracts ignore it. It gives analytics and eligibility for future rewards. Today the on-chain registry is paused and there are no payouts, and Base's dashboard shows only trading and lending volume, so we also run our own analytics on the attribution data.
 
-**The open question.** With sponsored sending, Privy wraps our calls inside a larger operation. The suffix must end up at the end of that outer operation to count. Privy documents this for React only. Whether a suffix we add survives Privy's sponsored path from our backend is not documented.
+**The open question.** With sponsored sending, Privy wraps our calls inside a larger operation. The suffix must end up at the end of that outer operation to count. Privy documents this for React only. Its published REST schema (read 23 December 2026) lists an `experimental_data_suffix` field on both the single and the batched send, next to `sponsor`, but nothing says where the suffix lands or whether it is supported. The user's signature covers the whole request, so the suffix must be in the request the phone signs; the relay cannot add it afterwards.
 
 **Order of preference**
 
-1. Privy confirms or adds suffix support on its REST API. Simplest.
-2. If not: we build the sponsored operation ourselves, using Privy's documented pattern for native mobile. The backend builds it with the suffix in the right place, Coinbase's paymaster sponsors it, and the phone signs it. More work, full control.
+1. Privy's `experimental_data_suffix` field, if proof 2 shows it works and Privy confirms it is supported. Simplest.
+2. If not: we build the sponsored operation ourselves. The backend builds it with the suffix in the right place, a paymaster sponsors it, and the phone signs it. More work, full control. **This path is not settled.** Privy's documented native-mobile pattern uses EntryPoint 0.7 and creates a second address, which breaks the one-address rule in section 3, and Coinbase's paymaster supports EntryPoint 0.6 only. A route that keeps the user's own address looks possible but needs a paymaster that supports 0.7. It is worked out only if the first path fails.
 
 This is the first thing proven on Base Sepolia, before any product code, using Base's attribution checker. Contracts are written to tolerate trailing data.
 
@@ -256,7 +257,7 @@ Circles are the main source of income. For comparison, a traditional susu collec
 **What it costs to run**
 
 - Gas: a fraction of a cent per action, plus Privy's unpublished convenience fee.
-- Privy: free under 500 monthly users, then $299 to $499 a month up to 10,000. Its plans also cap signatures per month, which may bind before the user count does.
+- Privy: free under 500 monthly users, then $299 to $499 a month up to 10,000. Usage billing also starts above 50,000 signatures or $1 million of volume a month, which may bind before the user count does. Webhooks in production need the Enterprise plan, so production relies on polling and our own indexer.
 - External audit: typically $15,000 to $40,000 for a codebase this size.
 - Market data, hosting, monitoring, error reporting.
 

@@ -39,4 +39,4 @@ forge fmt --check && forge build --sizes && forge test
 - Tests first. Invariant tests for every rule about who can receive money.
 - No new external call without a threat-model entry.
 - Clock time only, never block numbers.
-- A dependency update is reviewed like our own code: it is compiled into the contracts.
+- Libraries move only from one published release to another, never to a development commit or a release candidate. Check the OpenZeppelin and forge-std release pages and security advisories by hand; Dependabot does not cover them. Review an update like our own code: it is compiled into the contracts.

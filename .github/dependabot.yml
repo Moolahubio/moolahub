@@ -6,14 +6,10 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
 
-  # forge-std and OpenZeppelin, pinned as git submodules under contracts/lib.
-  # An update here changes code that will be compiled into contracts: review it
-  # as carefully as a change to our own code.
-  - package-ecosystem: gitsubmodule
-    directory: /
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 2
+  # The contract libraries (git submodules under contracts/lib) are left out on
+  # purpose. For submodules Dependabot follows the latest commit on the default
+  # branch, not releases, so it proposes unreleased library code. Those are
+  # moved by hand, release to release: see contracts/README.md.
 
   - package-ecosystem: npm
     directory: /api
